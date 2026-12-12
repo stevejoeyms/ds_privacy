@@ -26,14 +26,14 @@
 
 ## @ 插件的文件支持顺序
 
-以下为工作量判断，新增格式是候选，需通过往返验证才能列为支持。识别和分享导出分开验收。
+P0 六种格式均为首期目标，逐格式通过往返验证后再宣布支持。识别和分享导出分开验收。
 
 | 顺序 | 文件 | 关键测试 |
 |---|---|---|
-| 原计划 | TXT、CSV、XLSX | TXT 测 UTF-8、BOM、GB18030 和换行。CSV 测引号、逗号、内嵌换行、前导零、公式注入。XLSX 单独验收隐藏内容、共享字符串、缓存、公式和批注，优先评估仅导出选中表的干净数据副本，说明公式和样式损失 |
-| 优先增补 | TSV、纯文本 LOG、Markdown | 复用表格或文本处理。TSV 保留列和空字段。日志不承诺清除全部密钥。Markdown 查链接目标、图片路径、注释、代码块与前置元数据，不访问链接 |
-| 随后评估 | JSON、JSONL、SRT、VTT | JSON 检查转义值、嵌套、敏感键名、大整数与类型变化，不静默改坏结构。字幕保留编号、时间轴、样式和说话人边界，跨段 ASR 另列 |
-| 办公文档优先候选 | DOCX | 先评估另存脱敏纯文本供分享。若要保留 Word 版式，必须处理跨样式片段、表格、页眉页脚、文本框、批注、修订、脚注、超链接、图片和属性 |
+| P0 | TXT、CSV、XLSX | TXT 测 UTF-8、BOM、GB18030 和换行。CSV 测引号、逗号、内嵌换行、前导零、公式注入。XLSX 单独验收隐藏内容、共享字符串、缓存、公式和批注，优先评估仅导出选中表的干净数据副本，说明公式和样式损失 |
+| P0 | TSV、纯文本 LOG、Markdown | 复用表格或文本处理。TSV 保留列和空字段。日志不承诺清除全部密钥。Markdown 查链接目标、图片路径、注释、代码块与前置元数据，不访问链接 |
+| P1 候选 | JSON、JSONL、SRT、VTT | JSON 检查转义值、嵌套、敏感键名、大整数与类型变化，不静默改坏结构。字幕保留编号、时间轴、样式和说话人边界，跨段 ASR 另列 |
+| P1 候选 | DOCX | 先评估另存脱敏纯文本供分享。若要保留 Word 版式，必须处理跨样式片段、表格、页眉页脚、文本框、批注、修订、脚注、超链接、图片和属性 |
 | 暂缓 | PDF、PPTX、旧版 Office、含宏文件、扫描件与图片 | PDF 需清除底层文字、隐藏层与元数据，不能只盖色块。演示稿需检查备注、隐藏页与嵌入对象。无法检查不标记可分享 |
 
 参考 [Microsoft 文档检查说明](https://support.microsoft.com/zh-cn/office/collab-files/remove-hidden-data-and-personal-information-by-inspecting-documents-presentations-or-workbooks)及 [Adobe PDF 隐藏信息清理](https://helpx.adobe.com/uk/acrobat/desktop/protect-documents/redact-pdfs/sanitize.html)。
