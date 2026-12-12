@@ -1,6 +1,6 @@
-# P0 识别与文件验收矩阵（待实施）
+# P0 识别与文件验收矩阵（首批样本）
 
-每一行都是待建的合成测试集。D 表示一位数字，D×8 表示八位数字，A 表示一个英文字母。格式用于寻找候选，不能证明证件真实或有效。
+每一行列出合成样本的目标范围，当前证据见 verification.md。D 表示一位数字，D×8 表示八位数字，A 表示一个英文字母。格式用于寻找候选，不能证明证件真实或有效。
 
 ## 八类客户数据
 
@@ -37,3 +37,5 @@ P0 六种格式均为首期目标，逐格式通过往返验证后再宣布支�
 | 暂缓 | PDF、PPTX、旧版 Office、含宏文件、扫描件与图片 | PDF 需清除底层文字、隐藏层与元数据，不能只盖色块。演示稿需检查备注、隐藏页与嵌入对象。无法检查不标记可分享 |
 
 参考 [Microsoft 文档检查说明](https://support.microsoft.com/zh-cn/office/collab-files/remove-hidden-data-and-personal-information-by-inspecting-documents-presentations-or-workbooks)及 [Adobe PDF 隐藏信息清理](https://helpx.adobe.com/uk/acrobat/desktop/protect-documents/redact-pdfs/sanitize.html)。
+
+首批规则参考[工信部新增号段公告](https://www.miit.gov.cn/xwdt/gxdt/sjdt/art/2020/art_a9512875ca724c8cadba54165c5132a8.html)覆盖 190、192、196、197，采用宽候选避免依赖静态运营商名单。普通护照新旧格式按[国家移民管理局手册](https://www.nia.gov.cn/n794014/n1050181/n1050479/c1197066/content.html)核对，证件字段兜底，不能用于证件真伪判断。

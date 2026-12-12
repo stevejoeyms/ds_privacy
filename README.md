@@ -1,17 +1,34 @@
 # DSH Privacy Guard
 
-面向企业客户数据的本地隐私保护插件规划。目标是在模型收到请求前尽量移除个人信息，同时允许用户授权本地工具使用必要原值完成查询。
+帮助客服、运营和分析人员在发送给模型之前替换客户个人信息，或在本地生成分享副本。当前为开发版，已在 macOS DSH 0.2.2-rc.5 headless 配合模拟模型验证。Windows 桌面待实测。
 
-例如，用户需要按手机号查订单。模型只接触代号，受控工具向指定 CRM 填入手机号，模型收到订单状态等必要结果。
+## 使用范围
 
-也可以直接说「@Privacy 帮我把这个 Excel 脱敏，我要发给合作方」。计划在本地生成独立副本，说明处理范围和待检查项，不自动外发。@ 名称待宿主验证。
+- 在 DSH 选择 **Privacy · DeepSeek（文本脱敏）** 后，该模型的 Messages 请求在本机逐轮处理，再转发至管理员配置的上游。可识别大陆手机、身份证、邮箱、银行卡、固话、普通护照、部分港澳台证件及车牌。已识别的完整值在当前作用域内使用临时代号，相同电话不代表同一客户。
+- 在输入框选择 **@Privacy** 候选，在本机窗口选择一个文件。支持 XLSX、CSV、TSV、TXT、纯文本 LOG 和 Markdown。原件留在本地，副本同目录按序号另存。无需在聊天中附加原件或路径。Excel 导出数据副本，保留隐藏状态，清空公式及缓存，移除表名、样式、批注和链接。首行作为列名，文本支持 UTF-8、UTF-8 BOM 和 GB18030。单文件上限 64 MiB，工作表最多 200 万格，需要支持硬链接的文件系统。
+- 选择 **@Privacy-query** 在本机输入完整号码并核对目标。仅在确认后向预设订单接口提交一次，返回允许的订单状态。仅支持固定 HTTPS JSON 接口，未接入企业 SSO 或通用浏览器页面。
 
-**当前仅有规划，尚未实施，不能作为已启用的隐私保护措施。** 等待启动通知。
+**安装插件不会接管其他模型。** 普通聊天可能在本地历史保留原文。其他供应商、独立模型请求、附件上传、截图和自由文本中的姓名地址等不保证覆盖，受保护路由拒绝不支持的附件。规则可能漏检或误判。导出后请复核，插件不自动外发。不得向未经批准的模型或站点发送业务数据。
 
-- [产品简报（BRD）](openspec/changes/protect-model-inputs/product.md)
-- [八类变体、误判反例与文件范围](openspec/changes/protect-model-inputs/coverage.md)
-- [P0 识别范围、参考方案与限制](openspec/changes/protect-model-inputs/design.md)
-- [验收场景](openspec/changes/protect-model-inputs/specs/privacy-guard/spec.md)
-- [待办](openspec/changes/protect-model-inputs/tasks.md)
+## 开发与配置
 
-使用 OpenSpec 1.15.0。规划检查命令为 `openspec validate protect-model-inputs --strict`。尚无应用或运行测试命令。
+使用 Python 3.12+（含 Tk），在独立环境执行 python -m pip install -r requirements.txt。插件采用 DSH 本地 Cordis bundle，入口见 package.json 和 cordis.patch.yml。通过宿主启动环境提供配置，勿将密钥写入仓库。
+
+| 配置 | 用途 |
+| --- | --- |
+| DS_PRIVACY_PYTHON | Python 解释器绝对路径 |
+| DS_PRIVACY_UPSTREAM | 经批准的 DeepSeek Messages API 根地址，含所需路径前缀，勿含密钥。不设置时只启用本地窗口 |
+| DS_PRIVACY_API_KEY | 与上游匹配的专用凭据，使用受管启动环境，禁止把凭据暴露给不可信子进程 |
+| DS_PRIVACY_CRM | 可选的订单查询完整地址，接收 POST JSON 的 phone 字段，返回 status 为 ACTIVE、PENDING、CANCELLED、COMPLETE 或 NOT_FOUND |
+
+开发环境执行以下检查。回放使用临时 HOME、合成数据和回环 HTTP，DSH_BIN 可指定本机命令路径。第二次回放直接加载本仓插件路由。
+
+~~~sh
+python -m unittest discover -s tests -v
+npm test
+python -m tests.dsh_probe
+NATIVE_ROUTE=1 python -m tests.dsh_probe
+openspec validate protect-model-inputs --strict
+~~~
+
+[产品简报](openspec/changes/protect-model-inputs/product.md) · [验收矩阵](openspec/changes/protect-model-inputs/coverage.md) · [设计](openspec/changes/protect-model-inputs/design.md) · [验证记录](openspec/changes/protect-model-inputs/verification.md)
