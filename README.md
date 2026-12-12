@@ -8,6 +8,7 @@
 
 **当前仅有规划，尚未实施，不能作为已启用的隐私保护措施。** 等待启动通知。
 
+- [八类变体、误判反例与候选文件格式](openspec/changes/protect-model-inputs/coverage.md)
 - [P0 识别范围、参考方案与限制](openspec/changes/protect-model-inputs/design.md)
 - [验收场景](openspec/changes/protect-model-inputs/specs/privacy-guard/spec.md)
 - [待办](openspec/changes/protect-model-inputs/tasks.md)
