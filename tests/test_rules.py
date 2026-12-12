@@ -7,6 +7,12 @@ class Rules(unittest.TestCase):
     def setUp(self):
         self.s = Scope()
 
+    def test_calendar(self):
+        from privacy_guard.rules import valid_id
+        self.assertTrue(valid_id("11010519491231002X"))
+        self.assertTrue(valid_id("110105491231002"))
+        self.assertFalse(valid_id("110105490231002"))
+
     def test_phone_variants(self):
         expected = self.s.mask("13800001234")
         self.assertTrue(expected.startswith("[phone_"))
