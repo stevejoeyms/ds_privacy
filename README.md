@@ -32,3 +32,7 @@ openspec validate protect-model-inputs --strict
 ~~~
 
 [产品简报](openspec/changes/protect-model-inputs/product.md) · [验收矩阵](openspec/changes/protect-model-inputs/coverage.md) · [设计](openspec/changes/protect-model-inputs/design.md) · [验证记录](openspec/changes/protect-model-inputs/verification.md)
+
+## 测试与验收
+
+[模型发送前脱敏 E2E 用例、运行命令和待验项](E2E.md)

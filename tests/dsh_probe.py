@@ -165,6 +165,14 @@ def main():
             )
             path.write_text(json.dumps(patch))
         env = {
+            **{
+                k: os.environ[k]
+                for k in ("SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT")
+                if k in os.environ
+            },
+            "TEMP": tmp,
+            "TMP": tmp,
+            "PYTHONUTF8": "1",
             "HOME": tmp,
             "USERPROFILE": tmp,
             "DSH_HOME": str(path.parent / ".dsh"),
@@ -189,6 +197,7 @@ def main():
             input="查客户，" + "，".join(VALUES),
             stdout=subprocess.PIPE,
             text=True,
+            encoding="utf-8",
             timeout=35,
             check=True,
         )
@@ -221,8 +230,16 @@ def main():
         print("DSH → gateway → receiver → MCP → gateway → receiver OK")
 
 
+if not __debug__:
+    raise SystemExit("E2E requires Python assertions. Disable -O and PYTHONOPTIMIZE.")
+
 if __name__ == "__main__":
     if sys.argv[1:] == ["tool"]:
         tool()
+    elif sys.argv[1:] == ["--both"]:
+        os.environ.pop("NATIVE_ROUTE", None)
+        main()
+        os.environ["NATIVE_ROUTE"] = "1"
+        main()
     else:
         main()
