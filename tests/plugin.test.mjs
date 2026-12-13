@@ -270,12 +270,12 @@ test('AT-06: client.js and client.cjs are byte-identical and package.json/npm pa
   assert.equal(Buffer.compare(clientJs, clientCjs), 0)
 
   const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
-  assert.equal(pkg.version, '0.1.2')
+  assert.equal(pkg.version, '0.1.3')
   assert.equal(pkg.exports['./client'], './client.js')
   assert.equal(pkg.exports['./client.js'], './client.js')
   assert.ok(pkg.files.includes('client.js'))
   assert.ok(pkg.files.includes('client.cjs'))
-  assert.equal(pkg.engines?.dsh, '>=0.2.2-rc.5')
+  assert.equal(pkg.engines?.dsh, '>=0.2.2-rc.5 || >=0.3.0-rc.1')
   assert.ok(!pkg.engines.dsh.includes('<0.3.0'))
 
   const packOut = execFileSync('npm', ['pack', '--dry-run', '--json'], { encoding: 'utf8' })
