@@ -2,9 +2,13 @@ import contextlib
 import http.client
 import io
 import json
+import os
+import subprocess
+import sys
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from unittest.mock import patch
 
 from privacy_guard.gateway import Gateway
@@ -164,37 +168,84 @@ class GatewayTests(unittest.TestCase):
         self.post(data)
         self.assertNotEqual(self.up.received[0][0], self.up.received[1][0])
 
-    def test_prefixed_unicode_escape_rejected(self):
-        data = {
-            "messages": [
-                {
-                    "role": "user",
-                    "content": 'result: {"phone": "\\u0031\\u0033\\u003800001234"}',
-                }
-            ]
-        }
-        status, _body = self.post(data)
-        self.assertEqual(status, 422)
+    def test_residual_unicode_escapes_rejected_without_session(self):
+        for content in (
+            r'result: {"phone": "\u0031\u0033\u003800001234"}',
+            r"手机号：\uff11\uff13\uff1800001234",
+            [{"type": "tool_use", "input": {r"\u00313800001234": "ok"}}],
+        ):
+            with self.subTest(content=content):
+                status, _body = self.post(
+                    {"messages": [{"role": "user", "content": content}]}
+                )
+                self.assertEqual(status, 422)
+                self.assertEqual(self.g._sessions, {})
         self.assertEqual(self.up.received, [])
 
-    def test_local_auth_token_enforced_and_stripped(self):
-        from privacy_guard.gateway import Gateway
+    def test_valid_nested_json_escapes_are_decoded_and_masked(self):
+        status, _body = self.post(
+            {
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": r'{"phone":"\u0031\u0033\u003800001234"}',
+                    }
+                ]
+            }
+        )
+        self.assertEqual(status, 200)
+        content = self.up.received[0][0]["messages"][0]["content"]
+        self.assertRegex(json.loads(content)["phone"], r"^\[phone_[0-9a-f]{24}\]$")
 
-        with Gateway("http://127.0.0.1:" + str(self.up.server_port), auth_token="secret-local") as authed:
-            t = threading.Thread(target=authed.serve_forever, daemon=True)
-            t.start()
-            payload = json.dumps({"messages": [{"role": "user", "content": VALUES[0]}]}).encode()
-            for headers, expected in (
-                ({"Content-Type": "application/json", "x-deepseek-harness-session-id": "s1"}, 403),
-                ({"Content-Type": "application/json", "x-deepseek-harness-session-id": "s1", "x-ds-privacy-local-token": "wrong"}, 403),
-                ({"Content-Type": "application/json", "x-deepseek-harness-session-id": "s1", "x-ds-privacy-local-token": "secret-local"}, 200),
+    def test_local_auth_token_enforced_and_stripped(self):
+        with serving(
+            Gateway(
+                "http://127.0.0.1:" + str(self.up.server_port),
+                auth_token="secret-local",
+            )
+        ) as authed:
+            payload = json.dumps({"messages": [{"role": "user", "content": VALUES[0]}]})
+            for tokens, expected in (
+                ([], 403),
+                (["wrong"], 403),
+                (["é"], 403),
+                (["secret-local", "wrong"], 403),
+                (["secret-local"], 200),
             ):
-                conn = http.client.HTTPConnection("127.0.0.1", authed.server_port, timeout=5)
-                conn.request("POST", "/v1/messages", payload, headers)
-                resp = conn.getresponse()
-                resp.read()
-                conn.close()
-                self.assertEqual(resp.status, expected)
+                conn = http.client.HTTPConnection(
+                    "127.0.0.1", authed.server_port, timeout=5
+                )
+                try:
+                    conn.putrequest("POST", "/v1/messages")
+                    conn.putheader("Content-Type", "application/json")
+                    conn.putheader("Content-Length", str(len(payload)))
+                    conn.putheader("x-deepseek-harness-session-id", "s1")
+                    for token in tokens:
+                        conn.putheader("x-ds-privacy-local-token", token)
+                    conn.endheaders(payload.encode())
+                    response = conn.getresponse()
+                    response.read()
+                    self.assertEqual(response.status, expected)
+                finally:
+                    conn.close()
+                if expected == 403:
+                    self.assertEqual(authed._sessions, {})
+                    self.assertEqual(self.up.received, [])
             self.assertEqual(len(authed._sessions), 1)
+            self.assertEqual(len(self.up.received), 1)
             self.assertNotIn("x-ds-privacy-local-token", str(self.up.received))
-            authed.shutdown()
+
+    def test_route_requires_token_before_listening(self):
+        route = Path(__file__).resolve().parents[1] / "route.py"
+        process = subprocess.run(
+            [sys.executable, "-I", "-B", str(route)],
+            env={**os.environ, "DS_PRIVACY_UPSTREAM": "http://127.0.0.1:1"},
+            input="\n",
+            text=True,
+            capture_output=True,
+            check=False,
+            timeout=3,
+        )
+        self.assertNotEqual(process.returncode, 0)
+        self.assertEqual(process.stdout, "")
+        self.assertIn("缺少有效", process.stderr)

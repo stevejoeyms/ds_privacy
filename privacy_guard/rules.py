@@ -5,7 +5,7 @@ import re
 import secrets
 
 LABELS = {
-    "phone": r"手机(?:号码?)?|移动电话|mobile|phone(?:_?number)?|电话",
+    "phone": r"手机(?:号码?)?|移动电话|mobile|phone(?:[ _]?number)?|电话",
     "id": r"身份证(?:件)?(?:号码?)?|证件号|id_card|national_id",
     "email": r"电子邮件|邮箱(?:地址)?|e-?mail",
     "card": r"银行卡(?:号码?)?|卡号|银行账号|账户|credit_card|card_number",
@@ -99,7 +99,8 @@ def field_type(name):
 
 def canonical(kind, value):
     if kind == "email":
-        return value.replace("%40", "@").lower()
+        local, domain = value.replace("%40", "@").rsplit("@", 1)
+        return f"{local}@{domain.lower()}"
     key = re.sub(r"[ ().·+\-]", "", value).upper()
     if kind == "permit" and len(key) == 11:
         return key[:9]
@@ -247,8 +248,10 @@ class Scope:
 
 SHARED_AREA = re.compile(r"[、/,，] *(\d{7,8})(?!\d|元|件|单)")
 INLINE = re.compile(
+    r"(?:(?<![a-z0-9_])|(?=[\u3400-\u9fff]))"
     "(" + "|".join(LABELS.values()) + r")([ \t]*[:：=][ \t]*| +)"
-    r"([\u3400-\u9fff\w.-]+[@＠][\w.-]+|"
+    r"([\u3400-\u9fff\w.-]+[@＠][\w.-]*[\w-]|"
+    r"(?=[\d*＊•● -]*[*＊•●])[\d*＊•●]+(?:[ -]+[\d*＊•●]+)+|"
     r"[+＋]?\d{2,6}(?:[ -]\d{1,8}){1,5}[xXＸ]?|"
     r"[a-z0-9０-９*＊•●＠@._+\-]{3,}[a-z0-9０-９*＊•●＠@_\-])",
     re.IGNORECASE,

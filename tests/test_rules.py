@@ -257,7 +257,14 @@ class Rules(unittest.TestCase):
         for phrase in (
             "Please provide your phone number and email address.",
             "Check mobile device and permit status",
+            "Check microphone 2024",
         ):
             self.assertEqual(self.s.mask(phrase), phrase)
         self.assertEqual(self.s.mask("phone: 138••••1234."), "phone: [redacted].")
+        self.assertEqual(self.s.mask("CRM手机号：138••••1234。"), "CRM手机号：[redacted]。")
+        self.assertEqual(
+            self.s.mask("phone number: 138 •••• 1234."), "phone number: [redacted]."
+        )
+        self.assertEqual(self.s.mask("email: a@invalid."), "email: [redacted].")
         self.assertEqual(self.s.mask("a@EXAMPLE.COM"), self.s.mask("a@example.com"))
+        self.assertNotEqual(self.s.mask("A@example.com"), self.s.mask("a@example.com"))

@@ -42,11 +42,17 @@ test('@Privacy pick bypasses chat and attachments', async () => {
 
 test('env whitelist allows SSL_CERT_FILE and never leaks DS_PRIVACY_API_KEY', () => {
   const src = readFileSync('index.js', 'utf8')
-  const launchMatch = src.match(/function launch[\s\S]*?\.filter\(\(\[key\]\)\s*=>\s*(\/[^/]+\/i)\.test\(key\)\)/)
-  assert.ok(launchMatch, 'launch env filter found')
-  const launchRe = eval(launchMatch[1])
-  assert.equal(launchRe.test('SSL_CERT_FILE'), true)
-  assert.equal(launchRe.test('DS_PRIVACY_CRM'), true)
-  assert.equal(launchRe.test('DS_PRIVACY_API_KEY'), false)
-  assert.equal(launchRe.test('DEEPSEEK_API_KEY'), false)
+  const filters = [...src.matchAll(/\.filter\(\(\[key\]\)\s*=>\s*\/([^/]+)\/i\.test\(key\)\)/g)]
+    .map(([, pattern]) => new RegExp(pattern, 'i'))
+  assert.equal(filters.length, 2)
+  const [desktop, route] = filters
+  for (const filter of filters) {
+    assert.ok(filter.test('SSL_CERT_FILE'))
+    assert.ok(!filter.test('DS_PRIVACY_API_KEY'))
+    assert.ok(!filter.test('DEEPSEEK_API_KEY'))
+  }
+  assert.ok(desktop.test('DS_PRIVACY_CRM'))
+  assert.ok(!desktop.test('DS_PRIVACY_UPSTREAM'))
+  assert.ok(route.test('DS_PRIVACY_UPSTREAM'))
+  assert.ok(!route.test('DS_PRIVACY_CRM'))
 })

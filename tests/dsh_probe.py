@@ -18,6 +18,7 @@ class Receiver(BaseHTTPRequestHandler):
 
     def do_POST(self):
         data = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        assert "x-ds-privacy-local-token" not in self.headers
         if getattr(self.server, "native", False):
             assert self.headers.get("x-api-key") == "dedicated"
         self.server.received.append(data)
@@ -218,29 +219,22 @@ def main():
         if os.environ.get("NATIVE_ROUTE"):
             assert len(gateway._sessions) == 0
         assert all(value not in str(up.received) for value in VALUES)
-        assert "status=ACTIVE" in str(up.received[1]["messages"])
         assert up.received[0]["messages"][0] == up.received[1]["messages"][0]
         token_re = re.compile(
-            r"\[(?:phone|id|email|card|landline|passport|permit|plate)_[0-9a-f]{24}\]"
+            r"\[((phone|id|email|card|landline|passport|permit|plate)_[0-9a-f]{24})\]"
         )
+        tool_results = [
+            block
+            for message in up.received[1]["messages"][1:]
+            if isinstance(message["content"], list)
+            for block in message["content"]
+            if block["type"] == "tool_result"
+        ]
+        assert len(tool_results) == 1 and "status=ACTIVE" in str(tool_results[0])
         turn1_tokens = set(token_re.findall(str(up.received[0]["messages"][0])))
-        turn2_tool_tokens = set(
-            token_re.findall(str(up.received[1]["messages"][1:]))
-        )
-        assert len(turn1_tokens) == 8 and turn1_tokens == turn2_tool_tokens
-        for category in (
-            "phone",
-            "id",
-            "email",
-            "card",
-            "landline",
-            "passport",
-            "permit",
-            "plate",
-        ):
-            marker = "[" + category + "_"
-            assert marker in str(up.received[0]["messages"])
-            assert str(up.received[1]["messages"]).count(marker) >= 2
+        turn2_tool_tokens = set(token_re.findall(str(tool_results[0])))
+        assert len({category for _, category in turn1_tokens}) == len(turn1_tokens) == 8
+        assert turn1_tokens == turn2_tool_tokens
         print("DSH → gateway → receiver → MCP → gateway → receiver OK")
 
 

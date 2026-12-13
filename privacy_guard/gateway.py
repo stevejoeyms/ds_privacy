@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 from .rules import Scope, field_type
 
 LIMIT = 16 * 1024 * 1024
-UNICODE_ESCAPE = re.compile(r"\\u00[2-7][0-9a-fA-F]")
+UNICODE_ESCAPE = re.compile(r"\\u[0-9a-fA-F]{4}")
 HEADERS = (
     "authorization",
     "x-api-key",
@@ -42,6 +42,8 @@ def protect(scope, value, field="", depth=0):
             raise ValueError()
         result = {}
         for k, v in value.items():
+            if UNICODE_ESCAPE.search(k):
+                raise ValueError()
             key = scope.mask(k)
             if key in result:
                 raise ValueError()
@@ -136,20 +138,23 @@ class Gateway(ThreadingHTTPServer):
             check_content(msg["content"])
         check_content(body.get("system", ""))
         with self._lock:
-            if sid:
-                if sid not in self._sessions and len(self._sessions) >= 256:
-                    raise ValueError()
-                scope = self._sessions[sid][1] if sid in self._sessions else Scope()
-                self._sessions[sid] = (time.monotonic(), scope)
-            else:
-                scope = Scope()
+            entry = self._sessions.get(sid) if sid else None
+            if sid and entry is None and len(self._sessions) >= 256:
+                raise ValueError()
+            scope = entry[1] if entry else Scope()
             try:
-                return json.dumps(
+                data = json.dumps(
                     protect(scope, body), allow_nan=False, ensure_ascii=False
                 ).encode()
-            finally:
-                if not sid:
+            except Exception:
+                if entry is None:
                     scope.close()
+                raise
+            if sid:
+                self._sessions[sid] = (time.monotonic(), scope)
+            else:
+                scope.close()
+            return data
 
     def handle_error(self, *args):
         # 不打印含请求、异常或路径的标准回溯。
@@ -178,12 +183,15 @@ class Handler(BaseHTTPRequestHandler):
         ):
             self.send_error(400)
             return
-        if self.server.auth_token and not hmac.compare_digest(
-            self.headers.get("x-ds-privacy-local-token", ""),
-            self.server.auth_token,
-        ):
-            self.send_error(403)
-            return
+        if self.server.auth_token is not None:
+            tokens = self.headers.get_all("x-ds-privacy-local-token", [])
+            if (
+                len(tokens) != 1
+                or not tokens[0].isascii()
+                or not hmac.compare_digest(tokens[0], self.server.auth_token)
+            ):
+                self.send_error(403)
+                return
         try:
             size = int(self.headers["Content-Length"])
             if not 0 < size <= LIMIT:

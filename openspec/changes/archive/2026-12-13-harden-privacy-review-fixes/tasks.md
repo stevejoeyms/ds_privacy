@@ -4,9 +4,9 @@
 ## 对抗与边界测试矩阵
 1. 英文自然语言含标签词（`"Please provide your phone number and email address."`、`"Check mobile device and permit status"`）→ 零误伤，原文完整保留。
 2. 自由文本圆点掩码与句末标点（`"phone: 138••••1234."`）→ 遮罩为 `"phone: [redacted]."`，不吞掉句点。
-3. 邮箱大小写等价（`a@EXAMPLE.COM` vs `a@example.com`）→ 同会话输出完全相同代号。
-4. 非 `{`/`[` 开头的混合文本内嵌 ASCII `\u0031` 转义 → `Gateway.clean` 抛出 `ValueError` 返回 422，零上游发送。
-5. `Gateway(..., auth_token=...)` 缺失或错误 `x-ds-privacy-local-token` → 返回 403，不写入 `_sessions`；正确令牌通过且 `x-ds-privacy-local-token` 不转发至上游。
+3. `a@EXAMPLE.COM` 与 `a@example.com` 输出相同代号，`A@example.com` 输出不同代号。
+4. 混合文本、全角数字转义和 JSON 键中残留转义均返回 422，零新会话，零上游发送。完整嵌套 JSON 中可直接解码的转义进入正常脱敏。
+5. 缺失、重复、非 ASCII 或错误的本地令牌均返回 403，零新会话，零上游发送。有效令牌通过且不会转发至上游。原生路由子进程缺少有效启动令牌时退出。
 6. `index.js` `launch()` 与 `startRoute()` 环境变量白名单均包含 `SSL_CERT_FILE`，且均不包含 `DS_PRIVACY_API_KEY`。
 7. `tests/dsh_probe.py --both` 原生路由下 `llm-deepseek` 指向不可达地址、`len(gateway._sessions) == 0`，且首轮 `messages[0]` 与第二轮 MCP `tool_result` 八类 24 位代号集合完全相等。
 
@@ -17,3 +17,4 @@
 - [x] 4. 加固 [dsh_probe.py](file:///Users/joey/Documents/MyFile/project/company/ds_privacy/tests/dsh_probe.py) 并同步 [README.md](file:///Users/joey/Documents/MyFile/project/company/ds_privacy/README.md) 与 [E2E.md](file:///Users/joey/Documents/MyFile/project/company/ds_privacy/E2E.md)。
 - [x] 5. 运行全量单测、`npm test`、`python3 -m tests.dsh_probe --both`、`ruff check .` 与 `openspec validate harden-privacy-review-fixes --strict`。
 - [x] 6. 请 Gemini 4 Neon 进行右移只读盲审收敛并记录 `verification.md`。
+- [x] 7. 合并前以主模型复审并修复脱敏漏检、邮箱错误关联、请求拒绝后的会话登记与令牌边界。将 E2E 断言限定在实际 MCP 工具结果。

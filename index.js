@@ -64,7 +64,6 @@ export async function startRoute(ctx, sdk, env = process.env) {
   const child = spawn(command, ['-I','-B',fileURLToPath(new URL('./route.py',import.meta.url))], {
     stdio: ['pipe','pipe','ignore'], windowsHide: true, shell: false, env: childEnv,
   })
-  child.stdin.write(localToken + '\n')
   const stop = () => child.stdin.end()
   ctx.on('dispose', stop)
   ctx.on('session/disposed', session => {
@@ -93,6 +92,7 @@ export async function startRoute(ctx, sdk, env = process.env) {
       clearTimeout(timer)
       resolve(port)
     })
+    child.stdin.write(localToken + '\n')
   })
   // A completed headless command must be able to exit. EOF stops the child.
   child.unref()
