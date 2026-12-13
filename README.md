@@ -26,9 +26,9 @@
 ~~~sh
 python -m unittest discover -s tests -v
 npm test
-python -m tests.dsh_probe
-NATIVE_ROUTE=1 python -m tests.dsh_probe
+python -m tests.dsh_probe --both
 openspec validate protect-model-inputs --strict
+openspec validate harden-privacy-review-fixes --strict
 ~~~
 
 [产品简报](openspec/changes/protect-model-inputs/product.md) · [验收矩阵](openspec/changes/protect-model-inputs/coverage.md) · [设计](openspec/changes/protect-model-inputs/design.md) · [验证记录](openspec/changes/protect-model-inputs/verification.md)

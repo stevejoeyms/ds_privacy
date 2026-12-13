@@ -9,7 +9,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from privacy_guard.gateway import Gateway
 
 if __name__ == "__main__":
-    with Gateway(os.environ["DS_PRIVACY_UPSTREAM"]) as gateway:
+    local_token = sys.stdin.readline().strip() or None
+    with Gateway(os.environ["DS_PRIVACY_UPSTREAM"], auth_token=local_token) as gateway:
         server = threading.Thread(target=gateway.serve_forever, daemon=True)
         server.start()
         print(gateway.server_port, flush=True)

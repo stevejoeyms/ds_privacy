@@ -3,6 +3,7 @@
 import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -144,6 +145,9 @@ def main():
         )
         if os.environ.get("NATIVE_ROUTE"):
             patch = json.loads(path.read_text())
+            for item in patch:
+                if item.get("id") == "llm-deepseek":
+                    item["config"]["baseURL"] = "http://127.0.0.1:1"
             patch.extend(
                 [
                     {
@@ -211,9 +215,19 @@ def main():
         )
 
         assert p.returncode == 0 and len(up.received) == 2
+        if os.environ.get("NATIVE_ROUTE"):
+            assert len(gateway._sessions) == 0
         assert all(value not in str(up.received) for value in VALUES)
         assert "status=ACTIVE" in str(up.received[1]["messages"])
         assert up.received[0]["messages"][0] == up.received[1]["messages"][0]
+        token_re = re.compile(
+            r"\[(?:phone|id|email|card|landline|passport|permit|plate)_[0-9a-f]{24}\]"
+        )
+        turn1_tokens = set(token_re.findall(str(up.received[0]["messages"][0])))
+        turn2_tool_tokens = set(
+            token_re.findall(str(up.received[1]["messages"][1:]))
+        )
+        assert len(turn1_tokens) == 8 and turn1_tokens == turn2_tool_tokens
         for category in (
             "phone",
             "id",

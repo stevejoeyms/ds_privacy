@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, isAbsolute, join } from 'node:path'
@@ -13,7 +13,7 @@ function launch(action, signal) {
   const command = process.env.DS_PRIVACY_PYTHON
   if (!command || !isAbsolute(command) || !existsSync(command)) throw Error('需要本地 Python 解释器')
   const env = Object.fromEntries(Object.entries(process.env)
-    .filter(([key]) => /^(systemroot|windir|temp|tmp|home|userprofile|lang|ds_privacy_crm)$/i.test(key)))
+    .filter(([key]) => /^(systemroot|windir|temp|tmp|home|userprofile|lang|ds_privacy_crm|ssl_cert_file)$/i.test(key)))
   return new Promise((resolve) => {
     const child = spawn(command, ['-I', '-B', script, action, randomUUID()], {
       signal, stdio: 'ignore', windowsHide: true, shell: false, env,
@@ -60,9 +60,11 @@ export async function startRoute(ctx, sdk, env = process.env) {
   if (!command || !isAbsolute(command)) throw Error('需要 DS_PRIVACY_PYTHON 绝对路径')
   const childEnv = Object.fromEntries(Object.entries(env)
     .filter(([key]) => /^(systemroot|windir|temp|tmp|home|userprofile|lang|ds_privacy_upstream|ssl_cert_file)$/i.test(key)))
+  const localToken = randomBytes(24).toString('hex')
   const child = spawn(command, ['-I','-B',fileURLToPath(new URL('./route.py',import.meta.url))], {
     stdio: ['pipe','pipe','ignore'], windowsHide: true, shell: false, env: childEnv,
   })
+  child.stdin.write(localToken + '\n')
   const stop = () => child.stdin.end()
   ctx.on('dispose', stop)
   ctx.on('session/disposed', session => {
@@ -105,7 +107,7 @@ export async function startRoute(ctx, sdk, env = process.env) {
       if (child.exitCode !== null || child.signalCode !== null || child.stdin.destroyed || !env.DS_PRIVACY_API_KEY) {
         throw Error('受保护路由不可用，请检查服务与专用凭据')
       }
-      return { headers: { 'x-api-key': env.DS_PRIVACY_API_KEY } }
+      return { headers: { 'x-api-key': env.DS_PRIVACY_API_KEY, 'x-ds-privacy-local-token': localToken } }
     },
     discoverModels: async provider => options.models.map(m => sdk.catalogModelInfo(provider,m)),
   })

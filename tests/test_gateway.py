@@ -163,3 +163,38 @@ class GatewayTests(unittest.TestCase):
         self.assertEqual(self.g._sessions, {})
         self.post(data)
         self.assertNotEqual(self.up.received[0][0], self.up.received[1][0])
+
+    def test_prefixed_unicode_escape_rejected(self):
+        data = {
+            "messages": [
+                {
+                    "role": "user",
+                    "content": 'result: {"phone": "\\u0031\\u0033\\u003800001234"}',
+                }
+            ]
+        }
+        status, _body = self.post(data)
+        self.assertEqual(status, 422)
+        self.assertEqual(self.up.received, [])
+
+    def test_local_auth_token_enforced_and_stripped(self):
+        from privacy_guard.gateway import Gateway
+
+        with Gateway("http://127.0.0.1:" + str(self.up.server_port), auth_token="secret-local") as authed:
+            t = threading.Thread(target=authed.serve_forever, daemon=True)
+            t.start()
+            payload = json.dumps({"messages": [{"role": "user", "content": VALUES[0]}]}).encode()
+            for headers, expected in (
+                ({"Content-Type": "application/json", "x-deepseek-harness-session-id": "s1"}, 403),
+                ({"Content-Type": "application/json", "x-deepseek-harness-session-id": "s1", "x-ds-privacy-local-token": "wrong"}, 403),
+                ({"Content-Type": "application/json", "x-deepseek-harness-session-id": "s1", "x-ds-privacy-local-token": "secret-local"}, 200),
+            ):
+                conn = http.client.HTTPConnection("127.0.0.1", authed.server_port, timeout=5)
+                conn.request("POST", "/v1/messages", payload, headers)
+                resp = conn.getresponse()
+                resp.read()
+                conn.close()
+                self.assertEqual(resp.status, expected)
+            self.assertEqual(len(authed._sessions), 1)
+            self.assertNotIn("x-ds-privacy-local-token", str(self.up.received))
+            authed.shutdown()

@@ -39,3 +39,14 @@ test('@Privacy pick bypasses chat and attachments', async () => {
   }
   assert.equal(JSON.stringify(calls),JSON.stringify(['privacy','privacy-query'].map(action=>['/api','privacy/open',{args:{action}}])))
 })
+
+test('env whitelist allows SSL_CERT_FILE and never leaks DS_PRIVACY_API_KEY', () => {
+  const src = readFileSync('index.js', 'utf8')
+  const launchMatch = src.match(/function launch[\s\S]*?\.filter\(\(\[key\]\)\s*=>\s*(\/[^/]+\/i)\.test\(key\)\)/)
+  assert.ok(launchMatch, 'launch env filter found')
+  const launchRe = eval(launchMatch[1])
+  assert.equal(launchRe.test('SSL_CERT_FILE'), true)
+  assert.equal(launchRe.test('DS_PRIVACY_CRM'), true)
+  assert.equal(launchRe.test('DS_PRIVACY_API_KEY'), false)
+  assert.equal(launchRe.test('DEEPSEEK_API_KEY'), false)
+})

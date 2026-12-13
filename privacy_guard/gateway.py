@@ -1,7 +1,9 @@
 """面向 DSH 文本消息的回环网关。上游固定，只转发必要的协议头。"""
 
+import hmac
 import http.client
 import json
+import re
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -10,6 +12,7 @@ from urllib.parse import urlsplit
 from .rules import Scope, field_type
 
 LIMIT = 16 * 1024 * 1024
+UNICODE_ESCAPE = re.compile(r"\\u00[2-7][0-9a-fA-F]")
 HEADERS = (
     "authorization",
     "x-api-key",
@@ -58,6 +61,8 @@ def protect(scope, value, field="", depth=0):
                 return json.dumps(
                     protect(scope, parsed, field, depth + 1), ensure_ascii=False
                 )
+        if UNICODE_ESCAPE.search(value):
+            raise ValueError()
         return scope.mask(value, field=field)
     if type(value) in (int, float):
         raw = str(value)
@@ -80,7 +85,7 @@ def check_content(content):
 
 
 class Gateway(ThreadingHTTPServer):
-    def __init__(self, upstream, port=0):
+    def __init__(self, upstream, port=0, auth_token=None):
         parsed = urlsplit(upstream)
         if (
             (
@@ -95,6 +100,7 @@ class Gateway(ThreadingHTTPServer):
         ):
             raise ValueError("上游必须为固定 HTTPS 地址或回环测试地址")
         self.upstream = parsed
+        self.auth_token = auth_token
         self._lock = threading.Lock()
         self._sessions = {}
         super().__init__(("127.0.0.1", port), Handler)
@@ -171,6 +177,12 @@ class Handler(BaseHTTPRequestHandler):
             or len(self.headers.get_all("Content-Length", [])) != 1
         ):
             self.send_error(400)
+            return
+        if self.server.auth_token and not hmac.compare_digest(
+            self.headers.get("x-ds-privacy-local-token", ""),
+            self.server.auth_token,
+        ):
+            self.send_error(403)
             return
         try:
             size = int(self.headers["Content-Length"])

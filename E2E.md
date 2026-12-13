@@ -1,6 +1,6 @@
 # 模型发送前脱敏 E2E
 
-在仓库根目录使用 Python 3.13 和已安装的 DSH CLI。安装 requirements.txt 中的依赖。脚本默认使用 macOS 的 DeepSeek Harness.app。其他安装位置请把环境变量 `DSH_BIN` 设为可执行 CLI 的绝对路径。
+在仓库根目录使用 Python 3.12+（实测 3.13）和已安装的 DSH CLI。安装 requirements.txt 中的依赖。脚本默认使用 macOS 的 DeepSeek Harness.app。其他安装位置请把环境变量 `DSH_BIN` 设为可执行 CLI 的绝对路径。
 
 ```sh
 python -m tests.dsh_probe --both

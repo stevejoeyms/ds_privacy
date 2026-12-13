@@ -99,7 +99,7 @@ def field_type(name):
 
 def canonical(kind, value):
     if kind == "email":
-        return value.replace("%40", "@")
+        return value.replace("%40", "@").lower()
     key = re.sub(r"[ ().·+\-]", "", value).upper()
     if kind == "permit" and len(key) == 11:
         return key[:9]
@@ -238,7 +238,7 @@ class Scope:
     def _labels(self, text):
         def replace(m):
             kind = field_type(m[1])
-            if not kind:
+            if not kind or not re.search(r"[\d０-９*＊•●@＠]", m[3]):
                 return m[0]
             return m[1] + m[2] + self.mask(m[3], field=m[1])
 
@@ -250,6 +250,6 @@ INLINE = re.compile(
     "(" + "|".join(LABELS.values()) + r")([ \t]*[:：=][ \t]*| +)"
     r"([\u3400-\u9fff\w.-]+[@＠][\w.-]+|"
     r"[+＋]?\d{2,6}(?:[ -]\d{1,8}){1,5}[xXＸ]?|"
-    r"[a-z0-9０-９*＠@._+\-]{4,})",
+    r"[a-z0-9０-９*＊•●＠@._+\-]{3,}[a-z0-9０-９*＊•●＠@_\-])",
     re.IGNORECASE,
 )

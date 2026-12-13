@@ -252,3 +252,12 @@ class Rules(unittest.TestCase):
         self.assertNotIn(source[0], str(meta))
         self.assertNotEqual(meta["scope"], Scope().column("手机号", source)[1]["scope"])
         self.assertEqual(self.s.column("手机号", [masked[0]])[1]["comparable"], [False])
+
+    def test_inline_natural_english_and_case(self):
+        for phrase in (
+            "Please provide your phone number and email address.",
+            "Check mobile device and permit status",
+        ):
+            self.assertEqual(self.s.mask(phrase), phrase)
+        self.assertEqual(self.s.mask("phone: 138••••1234."), "phone: [redacted].")
+        self.assertEqual(self.s.mask("a@EXAMPLE.COM"), self.s.mask("a@example.com"))
