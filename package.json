@@ -1,15 +1,15 @@
 {
   "name": "@local/ds-privacy",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "private": true,
   "description": "本地分享副本和单次手机号查订单。模型发送前保护须另启受保护路由。",
   "type": "module",
-  "exports": {".": "./index.js", "./client": "./client.cjs"},
-  "files": ["client.cjs","index.js","cordis.patch.yml","desktop.py","route.py","privacy_guard/*.py","requirements.txt"],
+  "exports": {".": "./index.js", "./client": "./client.js", "./client.js": "./client.js"},
+  "files": ["client.js","client.cjs","index.js","cordis.patch.yml","desktop.py","route.py","privacy_guard/*.py","requirements.txt"],
   "dsh": {
     "bundle": {"patch": "./cordis.patch.yml"},
     "client": {"platform":"web","immediately":true,"inject":["@deepseek-ai/dsh-client-connection","@deepseek-ai/dsh-client-ui-input-trigger"]}
   },
-  "engines": {"dsh": ">=0.2.2-rc.5 <0.3.0"},
+  "engines": {"dsh": ">=0.2.2-rc.5"},
   "scripts": {"test":"node --test tests/plugin.test.mjs"}
 }

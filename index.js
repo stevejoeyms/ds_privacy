@@ -23,6 +23,22 @@ function launch(action, signal) {
   })
 }
 
+let warnedMissingPrincipal = false
+
+export function ownerOf(invocation) {
+  if (invocation?.peer && typeof invocation.peer === 'object' && 'principal' in invocation.peer) {
+    return invocation.peer.principal
+  }
+  if (invocation && typeof invocation === 'object' && 'principal' in invocation) {
+    return invocation.principal
+  }
+  if (!warnedMissingPrincipal) {
+    warnedMissingPrincipal = true
+    console.warn('ds-privacy: invocation missing peer.principal and principal')
+  }
+  return undefined
+}
+
 export function service({ TypertRemoteService, Remote }, run = launch) {
   const initializers = []
   class LocalPrivacy extends TypertRemoteService {
@@ -33,10 +49,11 @@ export function service({ TypertRemoteService, Remote }, run = launch) {
       ctx.on('dispose', () => this.lifetime.abort())
     }
     async open(action, signal) {
-      const peer = this.ctx.invocation
-      if (peer?.principal?.kind !== 'owner' || !peer.signal || !signal || this.busy
+      const invocation = this.ctx.invocation
+      const peerSignals = [invocation?.signal, invocation?.peer?.signal].filter(Boolean)
+      if (ownerOf(invocation)?.kind !== 'owner' || !peerSignals.length || !signal || this.busy
           || !['privacy','privacy-query'].includes(action)) return { ok: false }
-      const abort = AbortSignal.any([signal,peer.signal,this.lifetime.signal])
+      const abort = AbortSignal.any([signal, ...peerSignals, this.lifetime.signal])
       if (abort.aborted) return { ok: false }
       this.busy = true
       try {

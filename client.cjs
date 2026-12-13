@@ -2,6 +2,10 @@
 window.__ModuleLoader__.load({
   id: '@local/ds-privacy',
   factory() {
+    function isRpcSuccess(reply) {
+      if (!reply || typeof reply !== 'object' || reply.ok !== true) return false
+      return !('value' in reply) || reply.value?.ok === true
+    }
     return {
       name: 'ds-privacy',
       inject: ['inputTriggers', 'connection'],
@@ -20,7 +24,7 @@ window.__ModuleLoader__.load({
             if (action !== 'pick' || !actions.some(a => a.name === candidate.name)) return
             ctx.connection.rpc.call('/api', 'privacy/open', { args: { action: candidate.name } })
               .then(reply => {
-                if (!reply?.ok) window.alert('未能打开本地隐私窗口。请检查 Python、Tk 和插件配置。')
+                if (!isRpcSuccess(reply)) window.alert('未能打开本地隐私窗口。请检查 Python、Tk 和插件配置。')
               })
               .catch(() => window.alert('本地隐私窗口不可用。请勿将原件或手机号发入聊天。'))
             return { text: '' }
